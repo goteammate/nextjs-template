@@ -1,0 +1,34 @@
+pre-commit:
+  parallel: true
+  commands:
+    secrets-check:
+      run: |
+        if git diff --cached --diff-filter=ACM -z --name-only | xargs -0 grep -lE '(sk-[a-zA-Z0-9]{20,}|AKIA[A-Z0-9]{16}|ghp_[a-zA-Z0-9]{36}|-----BEGIN (RSA |EC )?PRIVATE KEY)' 2>/dev/null; then
+          echo "BLOCKED: Potential secret detected in staged files"
+          exit 1
+        fi
+    env-check:
+      run: |
+        if git diff --cached --name-only | grep -E '\.env$|\.env\.local$|\.env\.production$'; then
+          echo "BLOCKED: .env file detected in staged changes"
+          exit 1
+        fi
+
+commit-msg:
+  commands:
+    conventional-commit:
+      run: |
+        if ! head -1 {1} | grep -qE '^(feat|fix|docs|style|refactor|perf|test|chore|ci|build|revert)(\(.+\))?: .{1,}$'; then
+          echo "BLOCKED: Commit message must follow conventional commits format"
+          echo "Example: feat(auth): add login page"
+          exit 1
+        fi
+
+pre-push:
+  commands:
+    secrets-history:
+      run: |
+        if git log --diff-filter=ACM -p origin/main..HEAD 2>/dev/null | grep -E '(sk-[a-zA-Z0-9]{20,}|AKIA[A-Z0-9]{16}|ghp_[a-zA-Z0-9]{36})' 2>/dev/null; then
+          echo "BLOCKED: Potential secret in commit history"
+          exit 1
+        fi
